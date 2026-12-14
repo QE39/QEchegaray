@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="author" content="Alexis Casas" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Q Echegaray · Dirección</title>
+    <link rel="icon" href="q.svg" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <link rel="stylesheet" href="q.css" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#692687" />
+  </head>
+  <body>
+    <header id="head"></header>
+    <main id="page" aria-live="polite">Cargando indicadores…</main>
+    <input type="file" hidden id="file" accept=".json,application/json" />
+    <footer>Q Echegaray · Desarrollo de Alexis Casas</footer>
+    <script type="application/json" id="snapshot">
+      null
+    </script>
+    <dialog id="modal"></dialog>
+    <script src="app.js"></script>
+  </body>
+</html>
