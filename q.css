@@ -1142,3 +1142,40 @@ footer {
     overflow-wrap: anywhere;
   }
 }
+.stack{grid-template-columns:minmax(0,1fr);gap:16px}
+.lookup,.tools,.fields{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lookup{padding:8px 17px;border-radius:14px;border:1px solid var(--line);background:var(--paper);color:var(--sub);font-size:15px;justify-content:space-between}
+.lookup b{font-size:23px;color:var(--purple)}
+.caption{margin-top:-8px;color:var(--sub)}
+.tools .btn{min-height:41px}
+.pick span, .item span,h1,.rank span,summary{overflow-wrap:anywhere;min-width:0}
+.pick:hover{color:var(--purple);background:var(--tint)}
+.pick small{display:block}
+.up{color:var(--good)}.down,#error{color:var(--bad)}
+details{padding-top:14px}summary{cursor:pointer;color:var(--purple);font-weight:600}
+dialog h2,.docs h2{margin:18px 0 12px}
+#find,#officeSearch,.login input{width:100%;margin:12px 0}
+.fields{margin:12px 0}.fields label{display:grid;gap:5px}
+[hidden]{display:none!important}
+.login{max-width:440px;margin:10vh auto;text-align:center;padding:36px}
+.login h1{margin:10px 0}
+.login .btn{width:100%;justify-content:center}
+@media(min-width:941px){.equal{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:740px){
+.tools{gap:6px}.tools .switch{display:flex;width:100%;justify-content:space-around}
+.tools .switch button{font-size:13px;flex:1;min-height:36px;padding:6px 4px}
+.tools .btn,.tools select{font-size:13px;padding-left:8px}.tools .btn{padding-right:8px}
+.tools .btn svg{display:none}.tools select{max-width:100%}
+.heading h1{font-size:22px}.panel .between{flex-wrap:wrap;gap:8px}.item{font-size:14px}
+.lookup{font-size:14px}.stack{gap:12px}.grid.docs{grid-template-columns:1fr}
+.hero .spark{display:none}.grid .kpi:not(.hero) strong{font-size:clamp(15px,4vw,23px)}
+.grid .kpi:not(.hero) .row small{display:block;font-size:11px}
+}
+@media(max-width:740px){
+nav{display:grid;grid-template-columns:.75fr 1fr 1.13fr .95fr .95fr .95fr}
+nav button{min-width:0;font-size:clamp(9px,2.63vw,11px);padding-inline:0}
+}
+.grid .kpi .row{flex-wrap:wrap}
+.login input{max-width:100%}
+.brief{background:var(--tint);border-left:3px solid var(--purple);border-radius:0 12px 12px 0;padding:14px 18px;line-height:1.65;font-size:15px;overflow-wrap:anywhere}
+.inline{font-weight:700;color:var(--purple);text-decoration:underline;text-underline-offset:3px}
