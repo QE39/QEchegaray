@@ -360,6 +360,20 @@ function draw() {
         .join("");
   }
   el.onpointermove = el.onpointerdown = show;
+  if (state.tab < 3)
+    el.onclick = (e) => {
+      const i = Math.max(
+        0,
+        Math.min(
+          labels.length - 1,
+          Math.round(
+            ((e.clientX - el.getBoundingClientRect().left - l) / (r - l)) *
+              (labels.length - 1),
+          ),
+        ),
+      );
+      quick(period === 3 ? "monthPreview" : "datePreview", annualBins[i]);
+    };
   el.onpointerleave = () => {
     tip.hidden = true;
     guide.innerHTML = "";
@@ -393,7 +407,8 @@ function reserves() {
   let i = state.cut,
     r = data.res[i],
     p = data.res[i - 1];
-  if (p && r.length===8) return latestRes(i,r,p); if (!p) {
+  if (p && r.length === 8) return latestRes(i, r, p);
+  if (!p) {
     return (
       '<div class="grid">' +
       metricCard(
@@ -481,160 +496,1256 @@ function reserves() {
     )
   );
 }
-const $=s=>document.querySelector(s)
-const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')
-const nice=x=>esc(x===x.toUpperCase()&&x.length>8?pretty(x):x)
-const range=(a,b)=>a==b?full(a):full(a)+' – '+full(b)
-const diff=(x,y)=>Math.round((Date.parse(y)-Date.parse(x))/86400000)
-const sign=x=>(x>0?'+':'')+money(x)
-const first='2025-01-01', roots=['Empresa','Agente','Red'], titles=['Producción','Cobranza']
-let last,terms=[],entity=null,historyStack=[],mode=0,cmp=0,metric=1,period=1,source=0,region=0,oy=2026,om=12,seeAll=false,links={},keys={},by={},filterOut=new Set(),limit=10
-function setPeriod(i,b=state.to){
- period=i;state.to=b
- state.from=[b,add(b,-6),b.slice(0,7)+'-01',b.slice(0,4)+'-01-01',state.from][i]
- if(state.from<first)state.from=first
+const $ = (s) => document.querySelector(s);
+const esc = (x) =>
+  String(x ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const norm = (x) =>
+  String(x)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+const nice = (x) => esc(x === x.toUpperCase() && x.length > 8 ? pretty(x) : x);
+const range = (a, b) => (a == b ? full(a) : full(a) + " – " + full(b));
+const diff = (x, y) => Math.round((Date.parse(y) - Date.parse(x)) / 86400000);
+const sign = (x) => (x > 0 ? "+" : "") + money(x);
+const first = "2025-01-01",
+  roots = ["Empresa", "Agente", "Red"],
+  titles = ["Producción", "Cobranza"];
+let last,
+  terms = [],
+  entity = null,
+  historyStack = [],
+  mode = 0,
+  cmp = 0,
+  metric = 1,
+  period = 1,
+  source = 0,
+  region = 0,
+  oy = 2026,
+  om = 12,
+  seeAll = false,
+  links = {},
+  keys = {},
+  by = {},
+  filterOut = new Set(),
+  limit = 10;
+function setPeriod(i, b = state.to) {
+  period = i;
+  state.to = b;
+  state.from = [
+    b,
+    add(b, -6),
+    b.slice(0, 7) + "-01",
+    b.slice(0, 4) + "-01-01",
+    state.from,
+  ][i];
+  if (state.from < first) state.from = first;
 }
-function compare(){
- let {from:a,to:b,other:x,endOther:y}=state
- if(cmp==0){x=sameDay(a);y=sameDay(b)}
- if(cmp==1){y=add(a,-1);x=add(y,-diff(a,b))}
- return x>=first&&y<=last&&x<=y?[x,y]:null
-}
-function field(id,label,v){return '<label>'+label+'<input required type="date" id="'+id+'" value="'+v+'" min="'+first+'" max="'+last+'"></label>'}
-function toolbar(){
- let c=compare()
- return '<div class="tools">'+toggle('period',period,['Día','Semana','Mes','Año','Rango'])+
- btn(icon('date')+range(state.from,state.to),'dates','open')+select('comparar',cmp,[[0,'Año anterior'],[1,'Periodo anterior'],[2,'Otras fechas']])+'</div><small class="caption">'+(c?'Comparado con '+range(...c):'Sin histórico comparable · elige otras fechas')+' · MXN</small>'
-}
-function popup(s){modal.innerHTML='<div class="between"><b>Q Echegaray</b>'+btn('Cerrar','close','')+'</div>'+s;if(!modal.open)modal.showModal()}
-function picker(){modal.dataset.period=period;
- let c=compare()||[state.from,state.to]
- popup('<h2>Fechas de consulta</h2><div class="fields">'+(period===4?field('start','Desde',state.from):'')+field('end',period===0?'Día':'Hasta',state.to)+'</div><p class="sub">'+['Un solo día','Últimos 7 días, incluido el elegido','Desde el primer día del mes','Desde el 1 de enero','Intervalo personalizado'][period]+'</p><h2>Comparar con</h2>'+select('tipo',cmp,[[0,'Mismas fechas del año anterior'],[1,'Periodo anterior de igual duración'],[2,'Otras fechas']])+'<div class="fields" id="custom" '+(cmp==2?'':'hidden')+'>'+field('alt','Desde',c[0])+(period===0?'':field('altEnd','Hasta',c[1]))+'</div><p id="error"></p>'+btn('Aplicar fechas','apply','','btn primary'))
-}
-function applyDates(){
- let i=+modal.querySelector('select').value,b=$('#end').value,a=$('#start')?.value||b,x=$('#alt').value,y=$('#altEnd')?.value||x
- if(![...modal.querySelectorAll('input')].every(e=>e.checkValidity())||a>b||i===2&&x>y){$('#error').textContent='Revisa las fechas y el orden del intervalo.';return false}
- cmp=i;Object.assign(state,{from:a,other:x,endOther:y});setPeriod(+modal.dataset.period,b);modal.close();return true
-}
-function latestRes(i,r,p){
- return '<div class="grid">'+metricCard('Reserva total',money(r[3]*100),chip(r[3],p[3],true)+' vs. '+short(p[0]),null,4,true)+metricCard('Siniestros',r[2].toLocaleString('en-US'),(r[2]-p[2])+' netos',null,4)+metricCard('Cambio neto',money((r[3]-p[3])*100),'Desde '+short(p[0]),null,4)+'</div><div class="split">'+graphPanel('Evolución de la reserva',data.res.map(r=>short(r[0])),[data.res.map(r=>r[3]*100)],['Saldo · MXN'])+card(headLine('Seguimiento al cierre')+row('En depuración',money(r[5]*100),r[4]+' siniestros')+row('Pérdida total',money(r[6]*100))+row('Concentran el 80%',r[7]+' casos')+'<p class="sub">Variación neta desde el corte anterior. Sin desglose validado de altas y bajas para este corte.</p>')+'</div>'
-}
-function register(){
- keys={};by={};terms=[]
- const addTerm=(id,label,extra='')=>{by[id]=label;terms.push([id,norm(label+' '+extra)])}
- data.emp.forEach((n,i)=>addTerm('c'+i,n,(data.alias[i]||[]).join(' ')))
- for(let [k,[ag,ej,red]] of Object.entries(data.agents)){
-  for(const [id,name] of [['a'+ag,ag],['r'+red,red]])if(name){(keys[id]??=[]).push(k);by[id]=name}
- }
- const networks=Object.keys(keys).filter(n=>n.startsWith('rAARCO'))
- keys['rAARCO · Todas las oficinas']=networks.flatMap(n=>keys[n]);by['rAARCO · Todas las oficinas']='AARCO · Todas las oficinas'
- for(let [id,ks] of Object.entries(keys))addTerm(id,by[id],ks.join(' '))
- for(let [f,rs] of Object.entries(data.days))for(let r of rs){
-  const [m,k,i]=r,[ag,ej,red]=data.agents[k];r[6]=['c'+i,'a'+ag,red?'r'+red:'none']
-  ;(keys['c'+i]??=new Set()).add(String(k))
- }
- for(let n in keys)keys[n]=[...keys[n]]
- by.none='Sin promotor identificado'
-}
-function searchResults(query){
- let s=norm(query),found=terms.filter(([id,x])=>!s?id[0]=='r':x.includes(s)||keys[id]?.some(k=>k===s.replace(/^0+/,'')))
- found.sort(([i],[j])=>score(i)-score(j))
- function score(i){if(i==="rAARCO · Todas las oficinas"&&s==="aarco")return -3;return keys[i]?.includes(s)&&i[0]=='a'?-2:norm(by[i])===s?-1:norm(by[i]).startsWith(s)?0:1}
- $('#hits').innerHTML=found.slice(0,60).map(([id])=>link(id,'',kind(id)+(id[0]=='a'?' · '+keys[id].join(', '):''))).join('')+(found.length>60?'<p>Hay más coincidencias. Escribe más letras.</p>':!found.length?'<p>Sin coincidencias.</p>':'')
-}
-function kind(id){return roots['car'.indexOf(id[0])]||'Grupo'}
-function link(id,value,small='',tone=''){
- const html='<span>'+nice(by[id])+'<small>'+esc(small)+'</small></span><b class="'+tone+'">'+value+'</b>'
- return id==='none'?'<div class="item">'+html+'</div>':btn(html,'open',esc(id),'item pick')
-}
-function summarize(a,b,id=entity){
- let sums=[0,0],days=[],groups=[{},{},{}],peaks=[],counts=[0,0],agents={}
- for(let f=a;f<=b;f=add(f,1)){
-  let dv=[0,0]
-  for(const r of data.days[f]||[]){
-   let [m,k,i,v,n,peak,ids]=r
-   if((id&&(id==='rAARCO · Todas las oficinas'?!ids[2].startsWith('rAARCO'):!ids.includes(id)))||filterOut.has(ids[0]))continue
-   sums[m]+=v;dv[m]+=v;counts[m]+=n
-   ids.forEach((j,g)=>{(groups[g][j]??=[0,0])[m]+=v})
-   ;(agents[k]??=[0,0])[m]+=v
-   if(m==metric&&peak)peaks.push([f,k,ids,peak])
+function compare() {
+  let { from: a, to: b, other: x, endOther: y } = state;
+  if (cmp == 0) {
+    x = sameDay(a);
+    y = sameDay(b);
   }
-  days.push([f,...dv])
- }
- return {sums,days,groups,counts,agents,peaks}
+  if (cmp == 1) {
+    y = add(a, -1);
+    x = add(y, -diff(a, b));
+  }
+  return x >= first && y <= last && x <= y ? [x, y] : null;
 }
-function listPanel(u,v,m,g,top,change=false){
- let a=u.groups[g],b=v?.groups[g]||{}, ids=[...new Set([...Object.keys(a),...Object.keys(b)])]
- const val=(i)=>a[i]?.[m]||0,delta=i=>val(i)-(b[i]?.[m]||0)
- ids=ids.filter(i=>change?delta(i):val(i)||b[i]?.[m]).sort((i,j)=>change?Math.abs(delta(j))-Math.abs(delta(i)):val(j)-val(i))
- return card(headLine((change?'Mayores cambios':titles[m])+' · '+['empresas','agentes','redes'][g],top?btn('Ver más','go',2-m):'',change?'Diferencia frente al periodo comparado':'Toca un nombre para consultar su ficha')+
- ids.slice(0,top?5:change?5:limit).map(i=>link(i,change?sign(delta(i)):money(val(i)),(g==1?(keys[i].slice(0,2).join(', ')+(keys[i].length>2?' + más':'')+' · '):'')+(v?'Antes '+money(b[i]?.[m]||0):''),change?delta(i)<0?'down':'up':'')).join('')+
- (!ids.length?'<p class="sub">Sin movimientos para esta selección.</p>':'')+(!top&&!change&&ids.length>limit?btn('Ver más ('+ids.length+')','more',''):''))
+function field(id, label, v) {
+  return (
+    "<label>" +
+    label +
+    '<input required type="date" id="' +
+    id +
+    '" value="' +
+    v +
+    '" min="' +
+    first +
+    '" max="' +
+    last +
+    '"></label>'
+  );
 }
-function details(u,v){
- let id=entity,ks=keys[id]||[],names=[...new Set(ks.map(k=>data.agents[k]?.[1]).filter(Boolean))],r=data.sin[id.slice(1)]
- return card(headLine(kind(id)+' · '+ks.length+(ks.length===1?' clave':' claves'),btn('Volver','back',''))+
- (id[0]=='c'?row('Siniestralidad',r==null?'Sin dato':pct(r),'Vigentes vinculadas · corte '+full(data.sc)+' · actualización prevista cada lunes'):'')+
- row('Ejecutivo por clave',names.length===1?nice(names[0]):names.length?names.length+' asignados':'Sin identificar','Directorio de referencia · consulta las asignaciones abajo')+
- '<details><summary>Claves y responsables</summary>'+table(['Clave','Ejecutivo','Producción','Cobranza'],ks.sort((a,b)=>(u.agents[b]?.[metric]||0)-(u.agents[a]?.[metric]||0)).map(k=>tr([k,nice(data.agents[k][1]||'Sin identificar'),...((u.agents[k]||[0,0]).map(n=>money(n,2)))])))+'</details>'+
- (id[0]=='c'&&data.alias[id.slice(1)]?.length?'<details><summary>Razones sociales vinculadas</summary>'+data.alias[id.slice(1)].map(n=>'<p>'+nice(n)+'</p>').join('')+'</details>':'')+
- (by[id]=='Otros'?'<p>Personas físicas sin convenio y movimientos sin una empresa identificada.</p>':''))
+function toolbar() {
+  let c = compare();
+  return (
+    '<div class="tools">' +
+    toggle("period", period, ["Día", "Semana", "Mes", "Año", "Rango"]) +
+    quickDates() +
+    btn(icon("date") + range(state.from, state.to), "dates", "open") +
+    select("comparar", cmp, [
+      [0, "Año anterior"],
+      [1, "Periodo anterior"],
+      [2, "Otras fechas"],
+    ]) +
+    '</div><small class="caption">' +
+    (c
+      ? "Comparado con " + range(...c)
+      : "Sin histórico comparable · elige otras fechas") +
+    " · MXN</small>"
+  );
 }
-function ranking(m,p=source,zone=region){
- const y=p<2?+data.oc.slice(0,4):oy,n=p<2?+data.oc.slice(5,7):om
- return Object.entries(data.off).filter(([k,a])=>(!zone?a[0]:true)&&a[(y-2025)*2+m+1]?.length).map(([k,a])=>{
- const arr=a[(y-2025)*2+m+1]
- return [k,p==0?total(arr)-total(a[5+m]):p==3?total(arr.slice(0,n)):arr[n-1]]
- }).sort((a,b)=>b[1]-a[1])
+function popup(s) {
+  modal.innerHTML =
+    '<div class="between"><b>Q Echegaray</b>' +
+    btn("Cerrar", "close", "") +
+    "</div>" +
+    s;
+  if (!modal.open) modal.showModal();
 }
-function rankRows(rs){
- return rs.map(([n,x],i)=>'<div class="rank '+(n==office?'me':'')+'"><small>'+(i+1)+'</small><span>'+nice(n)+'</span><strong>'+money(x)+'</strong></div>').join('')
+function picker() {
+  modal.dataset.period = period;
+  let c = compare() || [state.from, state.to];
+  popup(
+    '<h2>Fechas de consulta</h2><div class="fields">' +
+      (period === 4 ? field("start", "Desde", state.from) : "") +
+      field("end", period === 0 ? "Día" : "Hasta", state.to) +
+      '</div><p class="sub">' +
+      [
+        "Un solo día",
+        "Últimos 7 días, incluido el elegido",
+        "Desde el primer día del mes",
+        "Desde el 1 de enero",
+        "Intervalo personalizado",
+      ][period] +
+      "</p><h2>Comparar con</h2>" +
+      select("tipo", cmp, [
+        [0, "Mismas fechas del año anterior"],
+        [1, "Periodo anterior de igual duración"],
+        [2, "Otras fechas"],
+      ]) +
+      '<div class="fields" id="custom" ' +
+      (cmp == 2 ? "" : "hidden") +
+      ">" +
+      field("alt", "Desde", c[0]) +
+      (period === 0 ? "" : field("altEnd", "Hasta", c[1])) +
+      '</div><p id="error"></p>' +
+      btn("Aplicar fechas", "apply", "", "btn primary"),
+  );
 }
-function rankShort(){
- let rs=ranking(metric,0,0),i=rs.findIndex(([n])=>n==office)
- return card(headLine('Metropolitana',btn('Ranking','go',3),titles[metric]+' · '+range(add(data.prev,1),data.oc))+rankRows(rs.slice(0,4))+
- (i>3?row((i+1)+'.º Echegaray',money(rs[i][1])):'')+'<small>Consolidado semanal de oficinas</small>')
+function applyDates() {
+  let i = +modal.querySelector("select").value,
+    b = $("#end").value,
+    a = $("#start")?.value || b,
+    x = $("#alt").value,
+    y = $("#altEnd")?.value || x;
+  if (
+    ![...modal.querySelectorAll("input")].every((e) => e.checkValidity()) ||
+    a > b ||
+    (i === 2 && x > y)
+  ) {
+    $("#error").textContent = "Revisa las fechas y el orden del intervalo.";
+    return false;
+  }
+  cmp = i;
+  Object.assign(state, { from: a, other: x, endOther: y });
+  setPeriod(+modal.dataset.period, b);
+  syncOffice();
+  moveLimit = 10;
+  modal.close();
+  return true;
 }
-function offices(){
- const rs=ranking(metric),idx=rs.findIndex(([n])=>n==office),nat=ranking(metric,source,1),metro=ranking(metric,source,0)
- const curr=rs[idx]?.[1]||0,sub=source===0?range(add(data.prev,1),data.oc):source===1?'1 – '+full(data.oc):(source===3?'Enero – ':'')+months[om-1]+' '+oy+(oy==2026&&om==12?' · al día 22':'')
- const tile=(name,list)=>metricCard(name,(list.findIndex(([n])=>n==office)+1)+'.º','<small>'+pct(curr/total(list.map(l=>l[1])))+' de '+list.length+' oficinas</small>',null,3)
- return '<div class="tools">'+toggle('metric',metric,titles)+select('periodoOficina',source,[[0,'Última semana'],[1,'Mes actual'],[2,'Consultar mes'],[3,'Acumulado anual']])+(source>=2?select('oy',oy,[[2025,2025],[2026,2026]])+select('om',om,months.map((n,i)=>[i+1,n])):'')+'</div><div class="grid">'+metricCard('Echegaray',money(curr),titles[metric],null,3,true)+tile('Metropolitana',metro)+tile('Nacional',nat)+'</div>'+
- card(headLine('Ranking · '+sub,toggle('region',region,['Metro','Nacional']),'Fuente independiente del detalle SISE')+'<input type="search" id="officeSearch" placeholder="Buscar oficina">'+
- '<div id="ranks">'+rankRows(rs)+'</div>'+btn(seeAll?'Solo top 10':'Ver ranking completo','expand',''))+
- card(headLine('Echegaray por mes','',titles[metric]+' · 2026 con diciembre parcial')+table(['Mes','2025','2026','Cambio'],months.map((n,i)=>{let a=data.off[office][metric+1][i],b=data.off[office][metric+3][i];return tr([n,money(a),money(b),i===11?'Parcial':chip(b,a)])})))
+function latestRes(i, r, p) {
+  return (
+    '<div class="grid">' +
+    metricCard(
+      "Reserva total",
+      money(r[3] * 100),
+      chip(r[3], p[3], true) + " vs. " + short(p[0]),
+      null,
+      4,
+      true,
+    ) +
+    metricCard(
+      "Siniestros",
+      r[2].toLocaleString("en-US"),
+      r[2] - p[2] + " netos",
+      null,
+      4,
+    ) +
+    metricCard(
+      "Cambio neto",
+      money((r[3] - p[3]) * 100),
+      "Desde " + short(p[0]),
+      null,
+      4,
+    ) +
+    '</div><div class="split">' +
+    graphPanel(
+      "Evolución de la reserva",
+      data.res.map((r) => short(r[0])),
+      [data.res.map((r) => r[3] * 100)],
+      ["Saldo · MXN"],
+    ) +
+    card(
+      headLine("Seguimiento al cierre") +
+        row("En depuración", money(r[5] * 100), r[4] + " siniestros") +
+        row("Pérdida total", money(r[6] * 100)) +
+        row("Concentran el 80%", r[7] + " casos") +
+        '<p class="sub">Variación neta desde el corte anterior. Sin desglose validado de altas y bajas para este corte.</p>',
+    ) +
+    "</div>"
+  );
 }
-function summaryText(u,v,m){
- const name=entity?.startsWith('c')?'Agente':'Cuenta',g=name==='Agente'?1:0
- const a=u.groups[g],b=v?.groups[g]||{}
- const ids=[...new Set([...Object.keys(a),...Object.keys(b)])],val=(z,i)=>z[i]?.[m]||0
- const delta=i=>val(a,i)-val(b,i)
- const main=ids.sort((i,j)=>Math.abs(delta(j))-Math.abs(delta(i)))[0]
- if(!v||!main||!delta(main))return ''
- let d=u.sums[m]-v.sums[m],rest=d-delta(main)
- return '<div class="brief"><b>'+titles[m]+' '+sign(d)+'</b> frente al periodo comparado. La mayor variación corresponde a '+btn(nice(by[main]),'open',esc(main),'inline')+' ('+sign(delta(main))+'). El resto suma '+sign(rest)+'.</div>'
+function register() {
+  keys = {};
+  by = {};
+  terms = [];
+  const addTerm = (id, label, extra = "") => {
+    by[id] = label;
+    terms.push([id, norm(label + " " + extra)]);
+  };
+  data.emp.forEach((n, i) =>
+    addTerm("c" + i, n, (data.alias[i] || []).join(" ")),
+  );
+  for (let [k, [ag, ej, red]] of Object.entries(data.agents)) {
+    for (const [id, name] of [
+      ["a" + ag, ag],
+      ["r" + red, red],
+    ])
+      if (name) {
+        (keys[id] ??= []).push(k);
+        by[id] = name;
+      }
+  }
+  const networks = Object.keys(keys).filter((n) => n.startsWith("rAARCO"));
+  keys["rAARCO · Todas las oficinas"] = networks.flatMap((n) => keys[n]);
+  by["rAARCO · Todas las oficinas"] = "AARCO · Todas las oficinas";
+  for (let [id, ks] of Object.entries(keys)) addTerm(id, by[id], ks.join(" "));
+  for (let [f, rs] of Object.entries(data.days))
+    for (let r of rs) {
+      const [m, k, i] = r,
+        [ag, ej, red] = data.agents[k];
+      r[7] = r[6];
+      r[6] = ["c" + i, "a" + ag, red ? "r" + red : "none"];
+      (keys["c" + i] ??= new Set()).add(String(k));
+    }
+  for (let n in keys) keys[n] = [...keys[n]];
+  by.none = "Sin promotor identificado";
 }
-function dashboard(){
- const c=compare(),u=summarize(state.from,state.to),v=c?summarize(...c):null,home=!entity&&!state.tab,m=metric,g=mode
- const kpi=(i,hero)=>metricCard(titles[i],money(u.sums[i]),(v?chip(u.sums[i],v.sums[i])+'<small>vs. '+money(v.sums[i])+'</small>':'<small>Sin base comparable</small>'),u.days.slice(-14).map(r=>r[i+1]),2-i,hero,short(state.to))
- const r=data.res.at(-1),prev=data.res.at(-2)
- let cards='<div class="grid">'+kpi(m,true)+kpi(1-m,false)+(home?metricCard('Reservas',money(r[3]*100),chip(r[3],prev[3],true)+'<small>vs. '+short(prev[0])+'</small>',data.res.map(a=>a[3]),4,false,short(r[0])):metricCard('Movimientos',u.counts[m].toLocaleString('en-US'),titles[m],null,2-m))+'</div>'
- const same=v&&v.days.length===u.days.length
- const chart=graphPanel(titles[m]+' diaria',u.days.map(d=>short(d[0])),[u.days.map(d=>d[m+1]),...(same?[v.days.map(d=>d[m+1])]:[])],same?['Selección','Comparación']:['Selección'],'',same?'Mismo orden de días en ambos periodos':'')
- const topDays=u.days.slice().sort((a,b)=>b[m+1]-a[m+1]).slice(0,4)
- const insights=card(headLine('Días con mayor importe')+topDays.map(x=>row(full(x[0]),money(x[m+1],2))).join('')+(v?row('Cambio total',sign(u.sums[m]-v.sums[m])):''))
- const changes=v?listPanel(u,v,m,entity?.startsWith('c')?1:0,false,true):''
- const moves=card(headLine('Principales movimientos','','Mayor movimiento absoluto por día, empresa y clave. Importes netos.')+u.peaks.sort((a,b)=>Math.abs(b[3])-Math.abs(a[3])).slice(0,10).map(([f,k,ids,n])=>link(ids[0],money(n,2),short(f)+' · '+by[ids[1]]+' · '+k)).join(''))
- return toolbar()+(filterOut.size?card('Escenario sin '+[...filterOut].map(i=>nice(by[i])).join(', ')+' '+btn('Restablecer','reset','')):'')+
- cards+'<div class="tools">'+toggle('metric',m,titles)+(!entity?btn('Excluir empresas','scenario',''):'')+'</div>'+
- (entity?details(u,v):'')+summaryText(u,v,m)+'<div class="split">'+chart+(home?rankShort():insights)+'</div>'+
- (home?'<div class="split equal">'+listPanel(u,v,m,0,true)+listPanel(u,v,m,1,true)+'</div>':
- '<div class="tools">'+toggle('mode',g,['Empresas','Agentes','Redes'])+'</div>'+listPanel(u,v,m,g,false))+
- '<div class="split equal">'+changes+moves+'</div>'
+function searchResults(query) {
+  let s = norm(query),
+    found = terms.filter(([id, x]) =>
+      !s
+        ? id[0] == "r"
+        : x.includes(s) || keys[id]?.some((k) => k === s.replace(/^0+/, "")),
+    );
+  found.sort(([i], [j]) => score(i) - score(j));
+  function score(i) {
+    if (i === "rAARCO · Todas las oficinas" && s === "aarco") return -3;
+    return keys[i]?.includes(s) && i[0] == "a"
+      ? -2
+      : norm(by[i]) === s
+        ? -1
+        : norm(by[i]).startsWith(s)
+          ? 0
+          : 1;
+  }
+  $("#hits").innerHTML =
+    found
+      .slice(0, 60)
+      .map(([id]) =>
+        link(
+          id,
+          "",
+          kind(id) + (id[0] == "a" ? " · " + keys[id].join(", ") : ""),
+        ),
+      )
+      .join("") +
+    (found.length > 60
+      ? "<p>Hay más coincidencias. Escribe más letras.</p>"
+      : !found.length
+        ? "<p>Sin coincidencias.</p>"
+        : "");
 }
-function docs(){
- return '<div class="grid docs">'+[...(data.extra||[]),['semanal','Resumen ejecutivo','16–22 dic 2026 · 2 páginas'],['detalle','Análisis semanal','16–22 dic 2026 · 5 páginas'],['reservas','Reservas','11 dic'],['produccion','Producción','7 dic'],['cobranza','Cobranza','7 dic'],['oficinas','Oficinas','7 dic']].map(([id,t,s])=>card('<span class="mark">'+icon('file')+'</span><h2>'+esc(t)+'</h2><p class="sub">'+esc(s)+(id.startsWith('pdf')||s.includes('2026')?'':' 2026')+' · PDF</p><div class="row"><a class="btn primary" target="_blank" rel="noopener" href="'+links[id]+'">Abrir</a><a class="btn" download="'+id+'.pdf" href="'+links[id]+'">'+icon('download')+'Descargar</a></div>')).join('')+'</div>'
+function kind(id) {
+  return roots["car".indexOf(id[0])] || "Grupo";
+}
+function link(id, value, small = "", tone = "") {
+  const html =
+    "<span>" +
+    nice(by[id]) +
+    "<small>" +
+    esc(small) +
+    '</small></span><b class="' +
+    tone +
+    '">' +
+    value +
+    "</b>";
+  return id === "none"
+    ? '<div class="item">' + html + "</div>"
+    : btn(html, "open", esc(id), "item pick");
+}
+function summarize(a, b, id = entity) {
+  let sums = [0, 0],
+    days = [],
+    groups = [{}, {}, {}],
+    records = [],
+    counts = [0, 0],
+    agents = {};
+  for (let f = a; f <= b; f = add(f, 1)) {
+    let dv = [0, 0];
+    for (const r of data.days[f] || []) {
+      let [m, k, i, v, n, peak, ids] = r;
+      if (
+        (id &&
+          (id === "rAARCO · Todas las oficinas"
+            ? !ids[2].startsWith("rAARCO")
+            : !ids.includes(id))) ||
+        filterOut.has(ids[0])
+      )
+        continue;
+      sums[m] += v;
+      dv[m] += v;
+      counts[m] += n;
+      ids.forEach((j, g) => {
+        (groups[g][j] ??= [0, 0])[m] += v;
+      });
+      (agents[k] ??= [0, 0])[m] += v;
+      records.push([f, r]);
+    }
+    days.push([f, ...dv]);
+  }
+  return { sums, days, groups, counts, agents, records };
+}
+function listPanel(u, v, m, g, top, change = false) {
+  let a = u.groups[g],
+    b = v?.groups[g] || {},
+    ids = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+  const val = (i) => a[i]?.[m] || 0,
+    delta = (i) => val(i) - (b[i]?.[m] || 0);
+  ids = ids
+    .filter((i) => (change ? delta(i) : val(i) || b[i]?.[m]))
+    .sort((i, j) =>
+      change ? Math.abs(delta(j)) - Math.abs(delta(i)) : val(j) - val(i),
+    );
+  return card(
+    headLine(
+      (change ? "Mayores cambios" : titles[m]) +
+        " · " +
+        ["empresas", "agentes", "redes"][g],
+      top ? btn("Ver más", "seeGroup", g) : "",
+      change
+        ? "Diferencia frente al periodo comparado"
+        : "Toca un nombre para consultar su ficha",
+    ) +
+      ids
+        .slice(0, top ? 5 : change ? 5 : limit)
+        .map((i) =>
+          link(
+            i,
+            change ? sign(delta(i)) : money(val(i)),
+            (g == 1
+              ? "Claves · " +
+                keys[i].slice(0, 2).join(", ") +
+                (keys[i].length > 2 ? " + más" : "") +
+                " · "
+              : "") + (v ? "Antes " + money(b[i]?.[m] || 0) : ""),
+            change ? (delta(i) < 0 ? "down" : "up") : "",
+          ),
+        )
+        .join("") +
+      (!ids.length
+        ? '<p class="sub">Sin movimientos para esta selección.</p>'
+        : "") +
+      (!top && !change && ids.length > limit
+        ? btn("Ver más (" + ids.length + ")", "more", "")
+        : ""),
+  );
+}
+let screenData,
+  annualBins = [],
+  quickStack = [],
+  currentQuick = null,
+  moveLimit = 10,
+  quickKey = "",
+  priorSearch = "",
+  priorScroll = 0;
+const periodEnd = (year, month) =>
+  [last, iso(new Date(Date.UTC(+year, +month, 0)))].sort()[0];
+function syncOffice() {
+  const d = state.to > data.oc ? data.oc : state.to;
+  oy = +d.slice(0, 4);
+  om = +d.slice(5, 7);
+  source = period === 3 ? 3 : 2;
+}
+function choosePeriod(n, y = state.to.slice(0, 4), m = state.to.slice(5, 7)) {
+  if (cmp === 2) cmp = 0;
+  let end = n === 3 ? periodEnd(y, 12) : n === 2 ? periodEnd(y, m) : last;
+  setPeriod(n, end);
+  syncOffice();
+  moveLimit = 10;
+  limit = 10;
+}
+function quickDates() {
+  const y = +state.to.slice(0, 4),
+    m = +state.to.slice(5, 7);
+  const years = Array.from({ length: +last.slice(0, 4) - 2024 }, (_, i) => [
+    2025 + i,
+    2025 + i,
+  ]);
+  return (
+    (period === 2
+      ? select(
+          "mes",
+          m,
+          months
+            .slice(0, y === +last.slice(0, 4) ? +last.slice(5, 7) : 12)
+            .map((v, i) => [i + 1, v]),
+        )
+      : "") + ([2, 3].includes(period) ? select("año", y, years) : "")
+  );
+}
+function plot(u, v, m) {
+  const annual = period === 3;
+  function bins(a) {
+    const obj = new Map();
+    for (const d of a.days) {
+      let name = d[0].slice(0, annual ? 7 : 10);
+      obj.set(name, (obj.get(name) || 0) + d[1 + m]);
+    }
+    return [...obj];
+  }
+  const a = bins(u),
+    b = v ? bins(v) : [],
+    same = b.length === a.length;
+  annualBins = a.map((o) => o[0]);
+  const labels = a.map(([d]) =>
+    annual ? months[+d.slice(5) - 1].slice(0, 3) : short(d),
+  );
+  const sub = annual
+    ? "Totales mensuales · toca un punto para consultar el mes"
+    : "Toca un punto para consultar ese día";
+  return graphPanel(
+    titles[m] + (annual ? " por mes" : " diaria"),
+    labels,
+    [a.map((x) => x[1]), ...(same ? [b.map((x) => x[1])] : [])],
+    [range(state.from, state.to), ...(same ? [range(...compare())] : [])],
+    "",
+    sub,
+  );
+}
+function participation(u, g, m) {
+  const all = Object.entries(u.groups[g]).map(([id, x]) => [id, x[m]]),
+    pos = all.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]),
+    base = total(pos.map((x) => x[1]));
+  const slices = pos.slice(0, 5);
+  if (pos.length > 5)
+    slices.push(["rest", total(pos.slice(5).map((x) => x[1]))]);
+  let stops = [],
+    acc = 0;
+  const colors = [
+    "#793794",
+    "#0da9af",
+    "#ae76cb",
+    "#4983bc",
+    "#e8a351",
+    "#adb1c8",
+  ];
+  let list = slices
+    .map(([id, amt], j) => {
+      let f = amt / base;
+      stops.push(colors[j] + " " + 100 * acc + "% " + 100 * (acc += f) + "%");
+      let content =
+        '<i style="background:' +
+        colors[j] +
+        '"></i><span>' +
+        (id === "rest" ? "Resto de grupos" : nice(by[id])) +
+        "<small>" +
+        money(amt) +
+        "</small></span><b>" +
+        pct(f) +
+        "</b>";
+      return id === "rest" || id === "none"
+        ? '<div class="slice">' + content + "</div>"
+        : btn(content, "open", esc(id), "slice");
+    })
+    .join("");
+  return card(
+    headLine(
+      "Participación por " + ["empresa", "agente", "red"][g],
+      toggle("mode", g, ["Empresas", "Agentes", "Redes"]),
+      titles[m] + " · " + range(state.from, state.to),
+    ) +
+      (base
+        ? '<div class="share29"><div class="pie29" style="background:conic-gradient(' +
+          stops.join(",") +
+          ')"><div><b>' +
+          pct(slices[0][1] / base) +
+          "</b><small>Primer lugar</small></div></div><div>" +
+          list +
+          "</div></div><small>Base de participación · " +
+          money(base) +
+          " en grupos con saldo positivo." +
+          (u.sums[m] < base
+            ? " Saldos negativos aparte · " + money(u.sums[m] - base)
+            : "") +
+          "</small>"
+        : "<p>Sin saldos positivos en el periodo.</p>"),
+  );
+}
+const types = ["Sin clasificar", "Persona física", "Persona moral"];
+function person(j) {
+  const [t, label] = data.personas[j];
+  return t === 2 ? nice(label) : types[t] + (label ? " · " + esc(label) : "");
+}
+function otherInfo(u, always = false) {
+  let id = "c" + data.emp.indexOf("Otros"),
+    d = [new Set(), new Set(), new Set()],
+    val = [0, 0, 0],
+    n = [0, 0, 0];
+  for (const [f, r] of u.records)
+    if (r[6][0] === id && r[0] === metric)
+      for (const [v, j] of r[7]) {
+        const t = data.personas[j][0];
+        if (j) d[t].add(j);
+        val[t] += v;
+        n[t]++;
+      }
+  if (!total(n) && !always) return "";
+  return (
+    '<details class="others" ' +
+    (always ? "open" : "") +
+    "><summary>Otros · " +
+    d[1].size +
+    " físicas · " +
+    d[2].size +
+    " morales · " +
+    d[0].size +
+    " sin clasificar</summary>" +
+    [1, 2, 0]
+      .map((t) =>
+        row(
+          ["Sin clasificar", "Personas físicas", "Personas morales"][t],
+          money(val[t], 2),
+          d[t].size + " nombres · " + n[t] + " movimientos",
+        ),
+      )
+      .join("") +
+    "<small>" +
+    titles[metric] +
+    " del periodo. Se cuentan nombres normalizados distintos, no RFC. En cobranza el nombre puede estar abreviado. El tipo se toma de producción cuando hay coincidencia. Los registros sin nombre solo suman movimientos e importe.</small></details>"
+  );
+}
+function details(u, v) {
+  let id = entity,
+    ks = [...(keys[id] || [])],
+    r = data.sin[id.slice(1)],
+    corp = id[0] === "c";
+  let relation = {},
+    active = [],
+    inactive = [];
+  for (const [f, a] of u.records) {
+    const k = a[1],
+      co = a[6][0],
+      rows = (relation[k] ??= new Map());
+    for (const [v, j] of a[7]) {
+      const code =
+        by[co] === "Otros" || data.personas[j][0] === 1 ? "p" + j : co;
+      if (!rows.has(code)) rows.set(code, [0, 0]);
+      rows.get(code)[a[0]] += v;
+    }
+  }
+  ks.sort(
+    (a, b) =>
+      Math.abs(u.agents[b]?.[metric] || 0) -
+      Math.abs(u.agents[a]?.[metric] || 0),
+  );
+  for (const k of ks) {
+    const [agent, ej] = data.agents[k],
+      codes = relation[k];
+    const ag = btn(nice(agent), "open", esc("a" + agent), "inline");
+    const top =
+      '<div class="between"><div>' +
+      ag +
+      "<small>Clave " +
+      k +
+      " · " +
+      nice(ej || "Sin ejecutivo asignado") +
+      "</small></div><b>" +
+      money(u.agents[k]?.[metric] || 0, 2) +
+      "</b></div>";
+    let sub = "";
+    if (codes && (!corp || by[id] === "Otros")) {
+      const sorted = [...codes].sort(
+        (a, b) => Math.abs(b[1][metric]) - Math.abs(a[1][metric]),
+      );
+      const display = ([code, amount]) =>
+        '<div class="rel">' +
+        (code[0] === "p"
+          ? person(+code.slice(1))
+          : btn(nice(by[code]), "open", code, "inline")) +
+        "<b>" +
+        money(amount[metric], 2) +
+        "</b></div>";
+      sub =
+        sorted.slice(0, 2).map(display).join("") +
+        (sorted.length > 2
+          ? "<details><summary>Ver " +
+            (sorted.length - 2) +
+            " más</summary>" +
+            sorted.slice(2).map(display).join("") +
+            "</details>"
+          : "");
+    }
+    (codes ? active : inactive).push(
+      '<div class="keyrow">' + top + sub + "</div>",
+    );
+  }
+  return card(
+    headLine(
+      "Claves y responsables",
+      "",
+      "Importes de " +
+        titles[metric].toLowerCase() +
+        " · " +
+        active.length +
+        " claves con actividad",
+    ) +
+      (corp && by[id] !== "Otros"
+        ? row(
+            "Siniestralidad",
+            r == null ? "Sin dato" : pct(r),
+            "Vigentes vinculadas · " +
+              full(data.sc) +
+              " · actualización prevista los lunes",
+          )
+        : "") +
+      (by[id] === "Otros" ? otherInfo(u, true) : "") +
+      active.slice(0, 3).join("") +
+      (active.length > 3
+        ? "<details><summary>Ver " +
+          (active.length - 3) +
+          " claves más</summary>" +
+          active.slice(3).join("") +
+          "</details>"
+        : "") +
+      (inactive.length
+        ? "<details><summary>Sin actividad en este periodo (" +
+          inactive.length +
+          ")</summary>" +
+          inactive.join("") +
+          "</details>"
+        : "") +
+      (corp && data.alias[id.slice(1)]?.length
+        ? "<details><summary>Razones sociales de referencia</summary>" +
+          data.alias[id.slice(1)]
+            .map((n) => "<p>" + nice(n) + "</p>")
+            .join("") +
+          "</details>"
+        : ""),
+  );
+}
+function topMovements(u) {
+  // Keep only the largest visible records without duplicating the full book.
+  let rows = [];
+  for (let [date, r] of u.records)
+    if (r[0] === metric) {
+      for (let i = 0; i < r[7].length; i++) {
+        const v = r[7][i][0];
+        if (
+          !v ||
+          (rows.length === moveLimit && Math.abs(v) <= Math.abs(rows.at(-1).v))
+        )
+          continue;
+        const at = rows.findIndex((a) => Math.abs(a.v) < Math.abs(v));
+        rows.splice(at < 0 ? rows.length : at, 0, { date, r, i, v });
+        if (rows.length > moveLimit) rows.pop();
+      }
+    }
+  u.top = rows;
+  return card(
+    headLine(
+      "Principales movimientos",
+      "",
+      "Operaciones individuales por importe absoluto",
+    ) +
+      rows
+        .map(({ date, r, i, v }, j) => {
+          const co = r[6][0],
+            ag = r[6][1];
+          return (
+            '<div class="mov29">' +
+            btn(short(date), "datePreview", date, "date29") +
+            btn(
+              "<span>" +
+                (by[co] === "Otros" ? person(r[7][i][1]) : nice(by[co])) +
+                "<small>" +
+                nice(by[ag]) +
+                " · " +
+                r[1] +
+                "</small></span><b>" +
+                money(v, 2) +
+                "</b>",
+              "operation",
+              j,
+              "item pick",
+            ) +
+            "</div>"
+          );
+        })
+        .join("") +
+      (!rows.length
+        ? "<p>Sin operaciones con importe.</p>"
+        : rows.length >= moveLimit
+          ? btn("Ver más", "moreMoves", "")
+          : ""),
+  );
+}
+function snapshot() {
+  return {
+    state: { ...state },
+    metric,
+    entity,
+    mode,
+    period,
+    cmp,
+    source,
+    oy,
+    om,
+    region,
+    seeAll,
+    limit,
+    moveLimit,
+    filters: [...filterOut],
+    y: window.scrollY,
+    query: $("#officeSearch")?.value,
+    expanded: [...document.querySelectorAll("main details")].map((d) => d.open),
+  };
+}
+function remember() {
+  const p = snapshot();
+  historyStack.push(p);
+  try {
+    history.pushState({ qdepth: historyStack.length }, "");
+  } catch {}
+  modal.close();
+  window.scrollTo(0, 0);
+}
+function restore() {
+  const p = historyStack.pop();
+  if (!p) return;
+  modal.close();
+  Object.assign(state, p.state);
+  ({
+    metric,
+    entity,
+    mode,
+    period,
+    cmp,
+    source,
+    oy,
+    om,
+    region,
+    seeAll,
+    limit,
+    moveLimit,
+  } = p);
+  filterOut = new Set(p.filters);
+  render();
+  if (p.query && $("#officeSearch")) {
+    $("#officeSearch").value = p.query;
+    officeSearch(p.query);
+  }
+  document
+    .querySelectorAll("main details")
+    .forEach((d, i) => (d.open = !!p.expanded[i]));
+  window.scrollTo(0, p.y);
+}
+history.scrollRestoration = "manual";
+window.onpopstate = (e) => {
+  if (data && historyStack.length) restore();
+};
+function quick(type, v, save = true) {
+  if (type === "open" && $("#find") && modal.open) {
+    priorSearch = $("#find").value;
+    priorScroll = modal.scrollTop;
+    quickStack = [];
+    currentQuick = ["fromSearch", ""];
+  }
+  if (type === "fromSearch") {
+    finder();
+    $("#find").value = priorSearch;
+    $("#find").oninput();
+    modal.scrollTop = priorScroll;
+    return;
+  }
+  if (!modal.open) {
+    quickStack = [];
+    currentQuick = null;
+  }
+  if (save && currentQuick) quickStack.push(currentQuick);
+  currentQuick = [type, v];
+  let html = quickStack.length
+    ? btn("‹ Anterior", "quickBack", "", "inline")
+    : "";
+  const m = metric;
+  if (type === "operation") {
+    const { date, r, i } = screenData.top[+v],
+      k = r[1],
+      ids = r[6],
+      [amount, j, pol, endo, num, desc, status] = r[7][i];
+    html +=
+      '<small class="eyebrow">' +
+      titles[m] +
+      " · Operación individual</small><h2>" +
+      money(amount, 2) +
+      "</h2>" +
+      btn(full(date) + " · Ver el día ›", "datePreview", date, "inline") +
+      row("Empresa", btn(nice(by[ids[0]]), "open", ids[0], "inline")) +
+      row("Asegurado", person(j), types[data.personas[j][0]]) +
+      row(
+        "Agente",
+        btn(nice(by[ids[1]]), "open", esc(ids[1]), "inline"),
+        "Clave " + k,
+      ) +
+      (pol ? row("Póliza", "•••••" + esc(pol)) : "") +
+      (endo ? row("Endoso", esc(endo)) : "") +
+      (num ? row(m ? "Recibo" : "Inciso", esc(num)) : "") +
+      (desc ? row(m ? "Motivo de pago" : "Descripción", esc(desc)) : "") +
+      (status ? row(m ? "Motivo de remesa" : "Estatus", esc(status)) : "") +
+      row(
+        "Total del día para esta clave y cuenta",
+        money(r[3], 2),
+        r[4] + (r[4] === 1 ? " movimiento" : " movimientos"),
+      ) +
+      btn("Ver el día completo", "visitDay", date, "btn primary");
+  } else if (type === "datePreview" || type === "monthPreview") {
+    let month = type === "monthPreview",
+      a = month ? v + "-01" : v,
+      b = month ? periodEnd(v.slice(0, 4), v.slice(-2)) : v;
+    const u = summarize(a, b),
+      g = entity?.startsWith("c") ? 1 : 0;
+    html +=
+      "<h2>" +
+      (month ? months[+v.slice(-2) - 1] + " " + v.slice(0, 4) : full(v)) +
+      "</h2><small>" +
+      (entity ? nice(by[entity]) : "Oficina 615") +
+      "</small>" +
+      titles
+        .map((n, i) =>
+          row(n, money(u.sums[i], 2), u.counts[i] + " movimientos"),
+        )
+        .join("") +
+      "<h3>" +
+      titles[m] +
+      " · " +
+      (g ? "Agentes" : "Cuentas") +
+      "</h3>" +
+      Object.entries(u.groups[g])
+        .filter(([id, x]) => x[m])
+        .sort((a, b) => Math.abs(b[1][m]) - Math.abs(a[1][m]))
+        .slice(0, 4)
+        .map(([id, amt]) => link(id, money(amt[m])))
+        .join("") +
+      btn(
+        month ? "Explorar este mes" : "Ver todo el día",
+        month ? "visitMonth" : "visitDay",
+        v,
+        "btn primary",
+      );
+  } else {
+    const id = v,
+      scope = quickStack.findLast(
+        (x) => x[0] === "datePreview" || x[0] === "monthPreview",
+      ),
+      op = quickStack.findLast((x) => x[0] === "operation");
+    let a = state.from,
+      b = state.to;
+    if (scope) {
+      a = scope[1];
+      b = a;
+      if (a.length === 7) {
+        b = periodEnd(a.slice(0, 4), a.slice(-2));
+        a += "-01";
+      }
+    }
+    const u = summarize(a, b, id);
+    let execs = [
+      ...new Set(
+        Object.keys(u.agents)
+          .map((k) => data.agents[k][1])
+          .filter(Boolean),
+      ),
+    ];
+    html +=
+      '<small class="eyebrow">' +
+      kind(id) +
+      "</small><h2>" +
+      nice(by[id]) +
+      "</h2><small>" +
+      range(a, b) +
+      " · Ficha global</small>" +
+      (op
+        ? row(
+            "Operación seleccionada",
+            money(screenData.top[+op[1]].v, 2),
+            full(screenData.top[+op[1]].date),
+          )
+        : "") +
+      titles
+        .map((n, i) =>
+          row(n, money(u.sums[i], 2), u.counts[i] + " movimientos"),
+        )
+        .join("") +
+      row(
+        "Claves activas",
+        Object.keys(u.agents).length,
+        (keys[id] || []).slice(0, 5).join(", ") +
+          ((keys[id] || []).length > 5 ? "…" : ""),
+      ) +
+      (execs.length
+        ? row(
+            "Ejecutivo",
+            execs.length === 1 ? nice(execs[0]) : execs.length + " asignados",
+          )
+        : "") +
+      (by[id] === "Otros" ? otherInfo(u, true) : "") +
+      (id[0] === "c" && data.sin[id.slice(1)] != null
+        ? row("Siniestralidad", pct(data.sin[id.slice(1)]), full(data.sc))
+        : "") +
+      btn("Ver ficha completa", "visit", esc(id), "btn primary");
+  }
+  popup('<div class="preview">' + html + "</div>");
+  modal.scrollTop = 0;
+}
+function ranking(m, p = source, zone = region) {
+  const y = p < 2 ? +data.oc.slice(0, 4) : oy,
+    n = p < 2 ? +data.oc.slice(5, 7) : om;
+  return Object.entries(data.off)
+    .filter(
+      ([k, a]) => (!zone ? a[0] : true) && a[(y - 2025) * 2 + m + 1]?.length,
+    )
+    .map(([k, a]) => {
+      const arr = a[(y - 2025) * 2 + m + 1];
+      return [
+        k,
+        p == 0
+          ? total(arr) - total(a[5 + m])
+          : p == 3
+            ? total(arr.slice(0, n))
+            : arr[n - 1],
+      ];
+    })
+    .sort((a, b) => b[1] - a[1]);
+}
+function rankRows(rs) {
+  return rs
+    .map(
+      ([n, x], i) =>
+        '<div class="rank ' +
+        (n == office ? "me" : "") +
+        '"><small>' +
+        (i + 1) +
+        "</small><span>" +
+        nice(n) +
+        "</span><strong>" +
+        money(x) +
+        "</strong></div>",
+    )
+    .join("");
+}
+function rankShort() {
+  syncOffice();
+  let rs = ranking(metric, source, 0),
+    i = rs.findIndex(([n]) => n == office);
+  return card(
+    headLine(
+      "Metropolitana",
+      btn("Ranking", "go", 3),
+      titles[metric] +
+        " · " +
+        (source === 3 ? "Ene – " : "") +
+        months[om - 1] +
+        " " +
+        oy +
+        (om === 12 && oy === 2026 ? " al 22" : ""),
+    ) +
+      rankRows(rs.slice(0, 4)) +
+      (i > 3 ? row(i + 1 + ".º Echegaray", money(rs[i][1])) : "") +
+      "<small>Consolidado por mes de término</small>",
+  );
+}
+function offices() {
+  const rs = ranking(metric),
+    idx = rs.findIndex(([n]) => n == office),
+    nat = ranking(metric, source, 1),
+    metro = ranking(metric, source, 0);
+  const curr = rs[idx]?.[1] || 0,
+    sub =
+      source === 0
+        ? range(add(data.prev, 1), data.oc)
+        : source === 1
+          ? "1 – " + full(data.oc)
+          : (source === 3 ? "Enero – " : "") +
+            months[om - 1] +
+            " " +
+            oy +
+            (oy == 2026 && om == 12 ? " · al día 22" : "");
+  const tile = (name, list) =>
+    metricCard(
+      name,
+      list.findIndex(([n]) => n == office) + 1 + ".º",
+      "<small>" +
+        pct(curr / total(list.map((l) => l[1]))) +
+        " del total · " +
+        list.length +
+        " oficinas</small>",
+      null,
+      3,
+    );
+  return (
+    '<div class="tools">' +
+    toggle("metric", metric, titles) +
+    select("periodoOficina", source, [
+      [0, "Última semana"],
+      [1, "Mes actual"],
+      [2, "Consultar mes"],
+      [3, "Acumulado anual"],
+    ]) +
+    (source >= 2
+      ? select("oy", oy, [
+          [2025, 2025],
+          [2026, 2026],
+        ]) +
+        select(
+          "om",
+          om,
+          months.map((n, i) => [i + 1, n]),
+        )
+      : "") +
+    '</div><div class="grid">' +
+    metricCard("Echegaray", money(curr), titles[metric], null, 3, true) +
+    tile("Metropolitana", metro) +
+    tile("Nacional", nat) +
+    "</div>" +
+    card(
+      headLine(
+        "Ranking · " + sub,
+        toggle("region", region, ["Metro", "Nacional"]),
+        "Consolidado independiente de SISE. Para días y rangos se toma el mes de término completo o su último corte.",
+      ) +
+        '<input type="search" id="officeSearch" placeholder="Buscar oficina">' +
+        '<div id="ranks">' +
+        rankRows(rs) +
+        "</div>" +
+        btn(seeAll ? "Solo top 10" : "Ver ranking completo", "expand", ""),
+    ) +
+    card(
+      headLine(
+        "Echegaray por mes",
+        "",
+        titles[metric] + " · 2026 con diciembre parcial",
+      ) +
+        table(
+          ["Mes", "2025", "2026", "Cambio"],
+          months.map((n, i) => {
+            let a = data.off[office][metric + 1][i],
+              b = data.off[office][metric + 3][i];
+            return tr([
+              n,
+              money(a),
+              money(b),
+              i === 11 ? "Parcial" : chip(b, a),
+            ]);
+          }),
+        ),
+    )
+  );
+}
+function summaryText(u, v, m) {
+  const name = entity?.startsWith("c") ? "Agente" : "Cuenta",
+    g = name === "Agente" ? 1 : 0;
+  const a = u.groups[g],
+    b = v?.groups[g] || {};
+  const ids = [...new Set([...Object.keys(a), ...Object.keys(b)])],
+    val = (z, i) => z[i]?.[m] || 0;
+  const delta = (i) => val(a, i) - val(b, i);
+  const main = ids.sort((i, j) => Math.abs(delta(j)) - Math.abs(delta(i)))[0];
+  if (!v || !main || !delta(main)) return "";
+  let d = u.sums[m] - v.sums[m],
+    rest = d - delta(main);
+  return (
+    '<div class="brief"><b>' +
+    titles[m] +
+    " " +
+    sign(d) +
+    "</b> frente al periodo comparado. La mayor variación corresponde a " +
+    btn(nice(by[main]), "open", esc(main), "inline") +
+    " (" +
+    sign(delta(main)) +
+    "). El resto suma " +
+    sign(rest) +
+    ".</div>"
+  );
+}
+function dashboard() {
+  const c = compare(),
+    u = summarize(state.from, state.to),
+    v = c ? summarize(...c) : null,
+    home = !entity && !state.tab,
+    m = metric,
+    g = mode;
+  const kpi = (i, hero) =>
+    metricCard(
+      titles[i],
+      money(u.sums[i]),
+      v
+        ? chip(u.sums[i], v.sums[i]) +
+            "<small>vs. " +
+            money(v.sums[i]) +
+            "</small>"
+        : "<small>Sin base comparable</small>",
+      period === 3
+        ? Object.values(
+            u.days.reduce((out, r) => {
+              const k = r[0].slice(0, 7);
+              out[k] = (out[k] || 0) + r[i + 1];
+              return out;
+            }, {}),
+          )
+        : u.days.slice(-14).map((r) => r[i + 1]),
+      2 - i,
+      hero,
+      short(state.to),
+    );
+  const r = data.res.at(-1),
+    prev = data.res.at(-2);
+  let cards =
+    '<div class="grid">' +
+    kpi(m, true) +
+    kpi(1 - m, false) +
+    (home
+      ? metricCard(
+          "Reservas",
+          money(r[3] * 100),
+          chip(r[3], prev[3], true) +
+            "<small>vs. " +
+            short(prev[0]) +
+            "</small>",
+          data.res.map((a) => a[3]),
+          4,
+          false,
+          short(r[0]),
+        )
+      : metricCard(
+          "Movimientos",
+          u.counts[m].toLocaleString("en-US"),
+          titles[m],
+          null,
+          2 - m,
+        )) +
+    "</div>";
+  screenData = u;
+  const chart = plot(u, v, m);
+  const topDays = u.days
+    .slice()
+    .sort((a, b) => b[m + 1] - a[m + 1])
+    .slice(0, 4);
+  const insights = card(
+    headLine("Días con mayor importe") +
+      topDays
+        .map((x) =>
+          btn(
+            "<span>" +
+              full(x[0]) +
+              " ›</span><b>" +
+              money(x[m + 1], 2) +
+              "</b>",
+            "datePreview",
+            x[0],
+            "item pick",
+          ),
+        )
+        .join("") +
+      (v ? row("Cambio total", sign(u.sums[m] - v.sums[m])) : ""),
+  );
+  const changes = v
+    ? listPanel(u, v, m, entity?.startsWith("c") ? 1 : 0, false, true)
+    : "";
+  const moves = topMovements(u);
+  return (
+    toolbar() +
+    (filterOut.size
+      ? card(
+          "Escenario sin " +
+            [...filterOut].map((i) => nice(by[i])).join(", ") +
+            " " +
+            btn("Restablecer", "reset", ""),
+        )
+      : "") +
+    cards +
+    '<div class="tools">' +
+    toggle("metric", m, titles) +
+    (!entity ? btn("Excluir empresas", "scenario", "") : "") +
+    "</div>" +
+    (entity ? details(u, v) : "") +
+    (!home ? participation(u, g, m) : "") +
+    summaryText(u, v, m) +
+    '<div class="split">' +
+    chart +
+    (home ? rankShort() : insights) +
+    "</div>" +
+    (home
+      ? '<div class="split equal">' +
+        listPanel(u, v, m, 0, true) +
+        listPanel(u, v, m, 1, true) +
+        "</div>"
+      : '<div class="tools">' +
+        toggle("mode", g, ["Empresas", "Agentes", "Redes"]) +
+        "</div>" +
+        listPanel(u, v, m, g, false)) +
+    (by[entity] !== "Otros" && u.groups[0]["c" + data.emp.indexOf("Otros")]
+      ? card(otherInfo(u))
+      : "") +
+    '<div class="split equal">' +
+    changes +
+    moves +
+    "</div>"
+  );
+}
+function docs() {
+  return (
+    '<div class="grid docs">' +
+    [
+      ...(data.extra || []),
+      ["semanal", "Resumen ejecutivo", "16–22 dic 2026 · 2 páginas"],
+      ["detalle", "Análisis semanal", "16–22 dic 2026 · 5 páginas"],
+      ["reservas", "Reservas", "11 dic"],
+      ["produccion", "Producción", "7 dic"],
+      ["cobranza", "Cobranza", "7 dic"],
+      ["oficinas", "Oficinas", "7 dic"],
+    ]
+      .map(([id, t, s]) =>
+        card(
+          '<span class="mark">' +
+            icon("file") +
+            "</span><h2>" +
+            esc(t) +
+            '</h2><p class="sub">' +
+            esc(s) +
+            (id.startsWith("pdf") || s.includes("2026") ? "" : " 2026") +
+            ' · PDF</p><div class="row"><a class="btn primary" target="_blank" rel="noopener" href="' +
+            links[id] +
+            '">Abrir</a><a class="btn" download="' +
+            id +
+            '.pdf" href="' +
+            links[id] +
+            '">' +
+            icon("download") +
+            "Descargar</a></div>",
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
 }
 function render() {
   const t = state.tab;
@@ -657,95 +1768,338 @@ function render() {
     '" data-key="news">' +
     icon("bell") +
     '</button><span class="badge" title="Dirección de oficina">DE</span></div></div>';
- const title=entity?nice(by[entity]):t?nav[t]:'Resumen ejecutivo'
- const subtitle=t<3?'Oficina 615 · Último corte '+full(last):t==3?'Consolidado al '+full(data.oc):t==4?'Cortes disponibles · MXN':'Informes de corte fijo'
- page.innerHTML='<div class="heading between"><div><h1>'+title+'</h1><p class="sub">'+subtitle+'</p></div>'+(t==4?cutPicker():'')+'</div><div class="stack">'+
- btn('<span>Buscar empresa, agente, clave o red</span><b>⌕</b>','search','','lookup')+
- (t<3?dashboard():t==3?offices():t==4?reserves():docs())+
- '</div><div class="note">'+(t<3?'SISE · Prima neta en moneda nacional. Otros incluye personas físicas sin convenio y cuentas sin identificar. Las asignaciones por clave son de referencia. Los escenarios solo afectan movimientos.':t===3?'El consolidado tiene importes distintos a SISE. No se estiman días sin cortes.':t===4?'Desde el 17 de noviembre se incluye la oficina 325 junto a la 615. Las bajas requieren confirmación.':'Desarrollo de Alexis Casas')+'</div>'
- if(t==3)officeSearch('')
- draw()
+  const title = entity ? nice(by[entity]) : t ? nav[t] : "Resumen ejecutivo";
+  const subtitle =
+    t < 3
+      ? "Oficina 615 · Último corte " + full(last)
+      : t == 3
+        ? "Consolidado al " + full(data.oc)
+        : t == 4
+          ? "Cortes disponibles · MXN"
+          : "Informes de corte fijo";
+  page.innerHTML =
+    (historyStack.length ? btn("‹ Volver", "back", "", "back29") : "") +
+    '<div class="heading between ' +
+    (entity ? "profile29" : "") +
+    '"><div>' +
+    (entity
+      ? '<small class="eyebrow">Ficha de ' +
+        kind(entity).toLowerCase() +
+        "</small>"
+      : "") +
+    "<h1>" +
+    title +
+    '</h1><p class="sub">' +
+    subtitle +
+    "</p></div>" +
+    (t == 4 ? cutPicker() : "") +
+    '</div><div class="stack">' +
+    btn(
+      "<span>Buscar empresa, agente, clave o red</span><b>⌕</b>",
+      "search",
+      "",
+      "lookup",
+    ) +
+    (t < 3 ? dashboard() : t == 3 ? offices() : t == 4 ? reserves() : docs()) +
+    '</div><div class="note">' +
+    (t < 3
+      ? "SISE · Prima neta en moneda nacional. Otros incluye personas físicas sin convenio y cuentas sin identificar. Las asignaciones por clave son de referencia. Los escenarios solo afectan movimientos."
+      : t === 3
+        ? "El consolidado tiene importes distintos a SISE. No se estiman días sin cortes."
+        : t === 4
+          ? "Desde el 17 de noviembre se incluye la oficina 325 junto a la 615. Las bajas requieren confirmación."
+          : "Desarrollo de Alexis Casas") +
+    "</div>";
+  if (t == 3) officeSearch("");
+  draw();
 }
-function officeSearch(s){document.querySelectorAll('#ranks .rank').forEach((e,i)=>e.hidden=s?!norm(e.textContent).includes(norm(s)):!seeAll&&i>=10&&!e.classList.contains('me'))}
-function go(t){
- entity=null;historyStack=[];state.tab=t;mode=0;limit=10
- if(t===1||t===2)metric=2-t
- if(t===0){metric=1;filterOut.clear()}
- window.scrollTo(0,0)
+function officeSearch(s) {
+  document
+    .querySelectorAll("#ranks .rank")
+    .forEach(
+      (e, i) =>
+        (e.hidden = s
+          ? !norm(e.textContent).includes(norm(s))
+          : !seeAll && i >= 10 && !e.classList.contains("me")),
+    );
 }
-function finder(scenario=false){
- popup('<h2>'+(scenario?'Excluir de ambos periodos':'Directorio')+'</h2><input id="find" type="search" placeholder="'+(scenario?'Buscar empresa':'Nombre o clave')+'"><div id="hits"></div>')
- const el=$('#find');el.focus()
- function show(){
-  if(!scenario)return searchResults(el.value)
-  $('#hits').innerHTML=terms.filter(([i,n])=>i.startsWith('c')&&n.includes(norm(el.value))).sort(([a],[b])=>Number(filterOut.has(b))-Number(filterOut.has(a))).slice(0,70).map(([i])=>btn((filterOut.has(i)?'✓ ':'+ ')+nice(by[i]),'exclude',i,'item pick')).join('')
- }
- el.oninput=show;show()
+function go(t) {
+  entity = null;
+  state.tab = t;
+  mode = 0;
+  limit = 10;
+  if (t === 1 || t === 2) metric = 2 - t;
+  if (t === 0) {
+    metric = 1;
+    filterOut.clear();
+  }
+  if (t === 3) syncOffice();
+  window.scrollTo(0, 0);
 }
-document.addEventListener('click',ev=>{
- const target=ev.target.closest('[data-key]');if(!target)return
- const {key:k,value:v}=target.dataset;const n=+v
- if(k==='unlock')return unlock($('#secret').value)
- if(k==='close'){modal.close();return}
- if(k==='dates')return picker()
- if(k==='search'||k==='scenario')return finder(k==='scenario')
- if(k==='logout'){try{sessionStorage.removeItem('qaccess')}catch{};location.replace(location.href.split('#')[0]);location.reload();return}
- if(k==='news'){
-  state.read=true;$('.bell').classList.add('read')
-  return popup('<h2>Últimos cortes</h2>'+row('Movimientos',full(last))+row('Oficinas',full(data.oc))+row('Reservas',full(data.res.at(-1)[0]))+row('Siniestralidad',full(data.sc))+'<p>Los informes y el ranking usan cortes fijos. El consolidado y los movimientos SISE tienen diferencias pendientes de conciliación.</p>'+btn('Informes','go',5)+' '+btn('Cerrar sesión','logout',''))
- }
- if(k==='theme'){document.body.classList.toggle('dark');try{localStorage.qtheme=document.body.className}catch{}}
- if(k==='apply'&&!applyDates())return
- if(k==='period'){if(n===4||n===0){const old=period;period=n;picker();modal.dataset.period=n;period=old;return}setPeriod(n)}
- if(k==='metric') {metric=n;if(state.tab===1||state.tab===2)state.tab=2-n}
- if(k==='mode'){mode=n;limit=10}
- if(k==='region')region=n
- if(k==='more')limit+=40
- if(k==='expand')seeAll=!seeAll
- if(k==='go'){if(n===3&&target.closest('.panel')){source=0;region=0}modal.close();if(entity&&target.classList.contains('kpi')){metric=2-n;state.tab=n}else go(n)}
- if(k==='open'){
-  modal.close()
-  historyStack.push([state.tab,entity,mode,window.scrollY,metric]);entity=v;mode=v[0]=='c'?1:0;limit=10;state.tab=2-metric;window.scrollTo(0,0)
- }
- if(k==='back'){let y;[state.tab,entity,mode,y,metric]=historyStack.pop();requestAnimationFrame(()=>window.scrollTo(0,y))}
- if(k==='exclude'){filterOut.has(v)?filterOut.delete(v):filterOut.add(v);$('#find').oninput()}
- if(k==='reset')filterOut.clear()
- render()
-})
-document.addEventListener('change',e=>{
- let {select:k}=e.target.dataset,v=e.target.value,n=+v;if(!k)return
- if(k==='tipo'){$('#custom').hidden=n!==2;return}
- if(k==='comparar'){if(n===2){picker();modal.querySelector('select').value=2;$('#custom').hidden=false;render();return}cmp=n}
- if(k==='cut')state.cut=n
- if(k==='cutMonth')state.cut=data.res.map(a=>a[0].slice(0,7)).lastIndexOf(v)
- if(k==='periodoOficina')source=n
- if(k==='oy')oy=n
- if(k==='om')om=n
- render()
-})
-document.addEventListener('input',e=>{if(e.target.id==='officeSearch')officeSearch(e.target.value)})
-window.onresize=draw
-function bytes(s){return Uint8Array.from(atob(s),x=>x.charCodeAt(0))}
-async function unlock(secret){
- let obj
- try{
-  let raw=bytes(secret.trim().replaceAll('-','+').replaceAll('_','/'))
-  let key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
-  const buf=bytes(window.corte)
-  let plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12))
-  obj=JSON.parse(new TextDecoder().decode(plain))
- }catch(e){console.log(e.message)
-  $('#hint').textContent='Revisa la clave y abre el sitio por HTTPS o desde el archivo local.';return
- }
- data=obj;last=data.last;state.cut=data.res.length-1;setPeriod(1,last)
- register()
- for(let [id,s] of Object.entries(data.reports))links[id]=URL.createObjectURL(new Blob([bytes(s)],{type:'application/pdf'}))
- try{sessionStorage.qaccess=secret.trim();history.replaceState(null,'',location.pathname+location.search)}catch{}
- render()
+function finder(scenario = false) {
+  currentQuick = null;
+  quickStack = [];
+  popup(
+    "<h2>" +
+      (scenario ? "Excluir de ambos periodos" : "Directorio") +
+      '</h2><input id="find" type="search" placeholder="' +
+      (scenario ? "Buscar empresa" : "Nombre o clave") +
+      '"><div id="hits"></div>',
+  );
+  const el = $("#find");
+  el.focus();
+  function show() {
+    if (!scenario) return searchResults(el.value);
+    $("#hits").innerHTML = terms
+      .filter(([i, n]) => i.startsWith("c") && n.includes(norm(el.value)))
+      .sort(([a], [b]) => Number(filterOut.has(b)) - Number(filterOut.has(a)))
+      .slice(0, 70)
+      .map(([i]) =>
+        btn(
+          (filterOut.has(i) ? "✓ " : "+ ") + nice(by[i]),
+          "exclude",
+          i,
+          "item pick",
+        ),
+      )
+      .join("");
+  }
+  el.oninput = show;
+  show();
 }
-try{if(localStorage.qtheme==='dark')document.body.classList.add('dark')}catch{}
-page.innerHTML='<div class="login panel"><img src="q.svg" width="58" alt="Q"><h1>Q Echegaray</h1><p class="sub">Dirección · Oficina 615</p><p id="hint">Usa el enlace de dirección o escribe la clave de acceso.</p><input id="secret" type="password" placeholder="Clave de acceso">'+btn('Entrar','unlock','','btn primary')+'</div>'
-$('#secret').onkeydown=e=>{if(e.key==='Enter')unlock(e.target.value)}
-let token=location.hash.slice(1)
-try{token ||=sessionStorage.qaccess}catch{}
-if(token)unlock(token)
+document.addEventListener("click", (ev) => {
+  const target = ev.target.closest("[data-key]");
+  if (!target) return;
+  const { key: k, value: v } = target.dataset;
+  const n = +v;
+  if (k === "unlock") return unlock($("#secret").value);
+  if (k === "close") {
+    modal.close();
+    return;
+  }
+  if (["operation", "open", "datePreview", "monthPreview"].includes(k))
+    return quick(k, v);
+  if (k === "quickBack") {
+    const prev = quickStack.pop();
+    return quick(...prev, false);
+  }
+  if (k === "back") {
+    if (history.state?.qdepth === historyStack.length) history.back();
+    else restore();
+    return;
+  }
+  if (k === "moreMoves") moveLimit += 15;
+  if (k === "seeGroup") {
+    remember();
+    go(2 - metric);
+    mode = n;
+  }
+  if (k === "visitDay" || k === "visitMonth") {
+    remember();
+    if (!entity) go(2 - metric);
+    if (k === "visitMonth") choosePeriod(2, v.slice(0, 4), v.slice(-2));
+    else {
+      setPeriod(0, v);
+      syncOffice();
+      cmp = 0;
+    }
+    moveLimit = 10;
+  }
+  if (k === "visit") {
+    const scope = quickStack.findLast(
+      (x) => x[0] === "datePreview" || x[0] === "monthPreview",
+    );
+    remember();
+    if (scope) {
+      if (scope[0] === "datePreview") {
+        setPeriod(0, scope[1]);
+        cmp = 0;
+        syncOffice();
+      } else choosePeriod(2, scope[1].slice(0, 4), scope[1].slice(-2));
+    }
+    entity = v;
+    mode = v[0] == "c" ? 1 : 0;
+    limit = moveLimit = 10;
+    state.tab = 2 - metric;
+  }
+  if (k === "dates") return picker();
+  if (k === "search" || k === "scenario") return finder(k === "scenario");
+  if (k === "logout") {
+    location.reload();
+    return;
+  }
+  if (k === "news") {
+    state.read = true;
+    $(".bell").classList.add("read");
+    return popup(
+      "<h2>Últimos cortes</h2>" +
+        row("Movimientos", full(last)) +
+        row("Oficinas", full(data.oc)) +
+        row("Reservas", full(data.res.at(-1)[0])) +
+        row("Siniestralidad", full(data.sc)) +
+        "<p>Los informes y el ranking usan cortes fijos. El consolidado y los movimientos SISE tienen diferencias pendientes de conciliación.</p>" +
+        btn("Informes", "go", 5) +
+        " " +
+        btn("Cerrar sesión", "logout", ""),
+    );
+  }
+  if (k === "theme") {
+    document.body.classList.toggle("dark");
+    try {
+      localStorage.qtheme = document.body.className;
+    } catch {}
+  }
+  if (k === "apply" && !applyDates()) return;
+  if (k === "period") {
+    if (n === 4 || n === 0) {
+      const old = period;
+      period = n;
+      picker();
+      modal.dataset.period = n;
+      period = old;
+      return;
+    }
+    choosePeriod(n);
+  }
+  if (k === "metric") {
+    if (metric !== n) remember();
+    metric = n;
+    if (state.tab === 1 || state.tab === 2) state.tab = 2 - n;
+  }
+  if (k === "mode") {
+    mode = n;
+    limit = 10;
+    requestAnimationFrame(() =>
+      document
+        .querySelector(".share29")
+        ?.closest("section")
+        ?.scrollIntoView({ block: "start" }),
+    );
+  }
+  if (k === "region") region = n;
+  if (k === "more") limit += 40;
+  if (k === "expand") seeAll = !seeAll;
+  if (k === "go") {
+    remember();
+    if (entity && target.classList.contains("kpi") && n < 3) {
+      metric = 2 - n;
+      state.tab = n;
+    } else go(n);
+  }
+  if (k === "exclude") {
+    filterOut.has(v) ? filterOut.delete(v) : filterOut.add(v);
+    $("#find").oninput();
+  }
+  if (k === "reset") filterOut.clear();
+  render();
+});
+document.addEventListener("change", (e) => {
+  let { select: k } = e.target.dataset,
+    v = e.target.value,
+    n = +v;
+  if (!k) return;
+  if (k === "tipo") {
+    $("#custom").hidden = n !== 2;
+    return;
+  }
+  if (k === "comparar") {
+    if (n === 2) {
+      picker();
+      modal.querySelector("select").value = 2;
+      $("#custom").hidden = false;
+      render();
+      return;
+    }
+    cmp = n;
+  }
+  if (k === "cut") state.cut = n;
+  if (k === "cutMonth")
+    state.cut = data.res.map((a) => a[0].slice(0, 7)).lastIndexOf(v);
+  if (k === "mes") choosePeriod(2, state.to.slice(0, 4), n);
+  if (k === "año") choosePeriod(period, n);
+  if (k === "periodoOficina") source = n;
+  if (k === "oy") oy = n;
+  if (k === "om") om = n;
+  render();
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "officeSearch") officeSearch(e.target.value);
+});
+window.onresize = draw;
+function bytes(s) {
+  const raw = atob(s),
+    a = new Uint8Array(raw.length);
+  for (let i = 0; i < a.length; i++) a[i] = raw.charCodeAt(i);
+  return a;
+}
+async function unlock(secret) {
+  if ($("#secret").disabled) return;
+  $("#secret").disabled = true;
+  $("#secret").value = "";
+  $("#hint").textContent = "Abriendo el corte…";
+  try {
+    const buf = bytes(window.corte);
+    const material = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret.trim()),
+      "PBKDF2",
+      false,
+      ["deriveKey"],
+    );
+    secret = "";
+    const key = await crypto.subtle.deriveKey(
+      {
+        name: "PBKDF2",
+        salt: buf.slice(0, 16),
+        iterations: 750000,
+        hash: "SHA-256",
+      },
+      material,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["decrypt"],
+    );
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: buf.slice(16, 28) },
+      key,
+      buf.slice(28),
+    );
+    const stream = new Blob([plain])
+      .stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+    data = await new Response(stream).json();
+  } catch (e) {
+    $("#hint").textContent = !window.DecompressionStream
+      ? "Actualiza el navegador para abrir este archivo."
+      : !crypto.subtle
+        ? "Usa una conexión HTTPS."
+        : "Revisa la contraseña o la versión del archivo de datos.";
+    $("#secret").disabled = false;
+    $("#secret").focus();
+    return;
+  }
+  last = data.last;
+  state.cut = data.res.length - 1;
+  setPeriod(1, last);
+  syncOffice();
+  register();
+  for (let [id, s] of Object.entries(data.reports))
+    links[id] = URL.createObjectURL(
+      new Blob([bytes(s)], { type: "application/pdf" }),
+    );
+  render();
+}
+try {
+  sessionStorage.removeItem("qaccess");
+  history.replaceState({ qdepth: 0 }, "", location.pathname + location.search);
+} catch {}
+try {
+  if (localStorage.qtheme === "dark") document.body.classList.add("dark");
+} catch {}
+page.innerHTML =
+  '<div class="login panel"><img src="q.svg" width="58" alt="Q"><h1>Q Echegaray</h1><p class="sub">Dirección · Oficina 615</p><p id="hint">Ingresa la contraseña de la oficina.</p><input id="secret" type="password" autocomplete="off" autocapitalize="none" placeholder="Contraseña">' +
+  btn("Entrar", "unlock", "", "btn primary") +
+  "</div>";
+$("#secret").onkeydown = (e) => {
+  if (e.key === "Enter") unlock(e.target.value);
+};
